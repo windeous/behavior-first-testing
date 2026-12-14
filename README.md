@@ -1,61 +1,61 @@
 # behavior-first-testing
 
-A Codex skill for writing unit tests that protect real behavior instead of echoing implementation lines. It separates behavior approval from test authoring, enforces a test-only default, and verifies test strength with automated mutation testing, adversarial semantic faults, and an unbiased fresh review.
+A Codex skill for writing unit tests that check real behavior instead of mirroring the code line by line. You approve what should be tested first, the agent writes the tests without touching production code, and then checks how strong they are using mutation testing and a fresh second-opinion review.
 
 ## Why this exists
 
-AI-generated tests routinely hit 100% line coverage while missing the bugs that matter: weak assertions, happy-path-only checks, mocked internals that break on refactors, and tests that silently lock in production defects. `behavior-first-testing` puts a fast human decision gate in front of test writing and uses mechanical fault injection plus a metric-blind review to catch gaps before you trust the suite.
+AI-written tests often hit 100% coverage and still miss real bugs. They use loose assertions, only check the happy path, mock too many internals (so refactors break them), or quietly lock in bugs that are already in the code. This skill puts a quick human review step before any test gets written, then stress-tests the suite to find weak spots.
 
-## How the workflow runs
+## How it works
 
-The skill uses a **role-split orchestrator** (`SKILL.md` coordinates; focused workers load only their own reference files in `references/`) so multi-file runs keep context lean across a repository:
+The skill splits the work across small, focused steps (running files in parallel on multi-file runs) so context stays clean:
 
-1. **Stage 0 — Recon & mutator setup:** Builds an internal repo contract map (so parallel workers respect module boundaries) and verifies—or asks permission to install—the language's automated mutation runner (`Stryker`, `mutmut`, `gremlins`, `cargo-mutants`, or `PITest`).
-2. **Stage 1 — Human triage gate:** Inspects source, callers, and applied decorators/mixins, then presents continuously numbered behaviors in plain English: **Definitely wanted** → **Probably wanted** → **Needs your call** (including confirmed bugs spotted up front with concrete examples and A/B/C options). You approve in one line (e.g. `1–27 approved, 28B`).
-3. **Stage 2 — Layered tests & mutation loop:** Writes flat, DAMP tests at the owning layer (parametrized valid/boundary/near-miss spreads, state-transition pairs, specific error matchers), verifies branch coverage, shuffled execution, linting, and typechecking, runs a capped (2–3 pass) syntactic mutation loop, and follows up with a separate adversarial semantic-mutation subagent.
-4. **Stage 3 — Fresh metric-blind review:** Spawns a brand-new reviewer that sees only source, tests, and callers—no coverage percentages or mutation scores—to catch weak assertions, missing interactions, and refactoring coupling.
+1. **Setup:** Checks the repo and makes sure a mutation testing tool (`Stryker`, `mutmut`, `gremlins`, `cargo-mutants`, or `PITest`) works. If it's missing, it asks permission to install it.
+2. **Behavior review:** Reads the code and groups behaviors into 3 categories — **Definitely wanted**, **Probably wanted**, and **Needs your call** (unclear edge cases plus any bugs it spots right away, with concrete examples and A/B/C options). Nothing gets written until you approve and make your calls.
+3. **Write & stress-test:** Writes focused tests for the approved behaviors, runs branch coverage, shuffled test order, linting, and type checks, then breaks the code with automated mutation testing (up to 2–3 fix passes) plus a separate agent that injects realistic bugs the automated tool can't generate.
+4. **Fresh review:** A brand-new agent reads only the source code and the new tests — with no coverage or mutation numbers — to look for weak assertions, missing edge cases, and brittle tests.
 
-**Default guardrails:** Never edits production code without explicit confirmation (even when tests are colocated inside `src/`). Confirmed unfixed defects are reproduced and logged in a single repo-local `known-issues.md`.
+**Test-only by default:** Production code is never edited without your explicit approval (even when tests live inside `src/`). Confirmed bugs are reproduced and listed in a single `known-issues.md` file.
 
 ## Key design choices
 
-- **Fast human review, zero map bloat:** Line-range sweeps and the repo contract map stay internal to the agents. You only review plain-English behaviors, concrete bug repros, and numbered A/B/C tradeoffs.
-- **Mechanical fault verification over coverage alone:** Automated syntactic mutators kill blind spots, and a separate adversarial subagent injects realistic refactoring bugs (dropped cleanup, mutated caller inputs, stale caches, broken second-call state) that syntactic mutators cannot express.
-- **Capped mutation loops (2–3 passes):** Stubborn survivors after pass 3 are escalated with context instead of letting the agent hack brittle or convoluted assertions.
-- **Owning-layer isolation:** Each behavior is proved once at the lowest layer that owns it; downstream behaviors are queued onto a cross-file handoff list rather than duplicated across callers.
+- **Readable review, not code dumps:** Internal line-by-line checks stay behind the scenes. You only see plain-English behaviors, concrete bug examples, and clear A/B/C choices.
+- **Real fault testing, not just coverage:** Automated mutations catch missed branches and loose checks; a second agent introduces realistic mistakes (like skipping cleanup or leaking state between calls) that automated tools miss.
+- **Hard cap on fix loops (2–3 passes):** If a mutation still survives after 3 tries, the agent stops and asks instead of writing hacked-together tests.
+- **Test each thing once, in the right place:** Each file tests what it owns instead of duplicating checks across callers.
 
-## Verification & benchmark results
+## Benchmark results
 
-To verify that the workflow produces suites comparable to reputable open-source projects, we stripped all tests from three well-tested repos across TypeScript, JavaScript, and Python, ran `$behavior-first-testing` from scratch with zero coaching, and evaluated the output against the original upstream suites using both automated mutators and independent read-only behavior audits (Claude Code judging real behaviors, edge cases, defects, and test craft):
+To check if this actually works, we took three well-tested open-source repos across TypeScript, JavaScript, and Python, deleted all of their tests, and ran `$behavior-first-testing` from scratch with no extra hints. Then we compared our generated tests against the original suites using mutation testing and an independent Claude Code review focused on real behaviors, edge cases, and bugs (not just coverage numbers):
 
-| Repo & stack | Modules tested | Execution & mutation signal | Audit vs. upstream & real bugs found |
+| Repo & stack | Files tested | Test & mutation results | Review vs. upstream & real bugs found |
 |---|---|---|---|
-| **immer** *(TS, Vitest + Stryker)* | 8 core modules (`immerClass`, `finalize`, `current`, `proxy`, `arrayMethods`, `patches`, `mapset`, `common`) | 99–100% coverage; `arrayMethods` + `patches` beat upstream on Stryker (**80.4%** vs. **79.0%**); 15/15 semantic faults killed on final batch | Later runs rated **at/above upstream**; surfaced **6 real defects matching live upstream GitHub issues/PRs** (`#1407`, `#1371`, `#1399`, `#1397`, `#1411`, `#1312`) |
-| **pypa/packaging** *(Python, pytest + mutmut)* | 4 core modules (`dependency_groups`, `direct_url`, `requirements`, `markers` — up to 1,471-line upstream suites) | 100% branch coverage; **94.6%–97.5% `mutmut`** killed; **100%** in-scope semantic faults killed; ~10–12 min/run | **At or above upstream** on all 4 modules (`dependency_groups` above; `markers` above on core logic); surfaced **14 confirmed real defects/spec gaps** (e.g. Linux kernel `platform_release` bug, legacy pickle normalization, `__slots__` subclass unpickling) |
-| **@testing-library/dom** *(TS/JS, Jest + Stryker)* | 4 core modules in parallel (`role.ts`, `query-helpers.ts`, `label-text.ts`, `wait-for.js`) | 277 tests passing normal & shuffled (`0.7s`), typecheck clean, zero edits to production files in `src/` | **At upstream** (`role`, `label-text`) and **above upstream** (`query-helpers`, `wait-for`); surfaced **19 confirmed real defects/spec gaps** (e.g. ignored secondary role filters, hanging `waitFor` promises) |
+| **immer** *(TS, Vitest + Stryker)* | 8 core files (`immerClass`, `finalize`, `current`, `proxy`, `arrayMethods`, `patches`, `mapset`, `common`) | 99–100% coverage; `arrayMethods` + `patches` beat upstream on Stryker (**80.4%** vs. **79.0%**); 15/15 realistic faults caught on final batch | Later runs rated **at/above upstream**; found **6 real bugs matching open upstream GitHub issues/PRs** (`#1407`, `#1371`, `#1399`, `#1397`, `#1411`, `#1312`) |
+| **pypa/packaging** *(Python, pytest + mutmut)* | 4 core files (`dependency_groups`, `direct_url`, `requirements`, `markers` — up to 1,471-line upstream suites) | 100% branch coverage; **94.6%–97.5% `mutmut`** killed; all in-scope realistic faults caught; ~10–12 min per run | **At or above upstream** on all 4 files (`dependency_groups` above; `markers` above on core logic); found **14 real bugs/spec gaps** (e.g. Linux kernel `platform_release` bug, legacy pickle normalization, `__slots__` unpickling) |
+| **@testing-library/dom** *(TS/JS, Jest + Stryker)* | 4 core files in parallel (`role.ts`, `query-helpers.ts`, `label-text.ts`, `wait-for.js`) | 277 tests passing normal & shuffled (`0.7s`), typecheck clean, zero edits to production files in `src/` | **At upstream** (`role`, `label-text`) and **above upstream** (`query-helpers`, `wait-for`); found **19 real bugs/spec gaps** (e.g. ignored second role filter, hanging `waitFor` promises) |
 
-Across all three repos, the metric-blind Step 4 review consistently caught issues missed even after 100% coverage and syntactic mutation—including hidden assertions inside callbacks, weak error matchers, missing negative controls, and live production bugs.
+Across all three repos, the fresh review caught real gaps even after 100% coverage and mutation testing — like assertions hidden inside callbacks that could silently never run, bare throw checks, missing edge cases, and live bugs.
 
-## Repository layout
+## Files in this repo
 
-- `SKILL.md` — Orchestrator workflow and default rules.
-- `references/file-worker.md` — Per-file triage, test-writing, and verification playbook (Steps 1–3).
-- `references/mutation-triage.md` — Syntactic mutation noise filtering, survivor triage, and adversarial semantic mutation pass.
-- `references/fresh-reviewer.md` — Metric-blind Step 4 review rubric.
-- `agents/openai.yaml` — Codex skill UI metadata.
+- `SKILL.md` — Main workflow and rules.
+- `references/file-worker.md` — How each file is reviewed, tested, and verified.
+- `references/mutation-triage.md` — How mutation noise is filtered and survivors are fixed.
+- `references/fresh-reviewer.md` — Checklist for the independent final review.
+- `agents/openai.yaml` — Codex skill metadata.
 
-## Installation & usage
+## Install & use
 
-Clone directly into your Codex skills directory:
+Clone into your Codex skills folder:
 
 ```bash
 git clone https://github.com/windeous/behavior-first-testing.git ~/.codex/skills/behavior-first-testing
 ```
 
-Then invoke it inside any repository:
+Then run it in any repo:
 
 ```text
 Use $behavior-first-testing to write tests for src/path/to/module.ts
 ```
 
-For multi-file runs, list the target files (or ask for a module/directory) and let the orchestrator run workers in parallel.
+For multiple files, list them (or name a folder) and the skill will run them in parallel.
