@@ -1,0 +1,4 @@
+interface:
+  display_name: "Behavior-First Testing"
+  short_description: "Plan, layer, write, and mutation-check tests file by file"
+  default_prompt: "Use $behavior-first-testing to triage behaviors, write layered tests, and verify them with mutation checks for this file or repo."
