@@ -25,7 +25,7 @@ Read the source and tests from two angles—**Correctness** (*"what broken code 
    - Explicit runtime validation, parsing, filtering, or security guards tested with thin single examples instead of parametrized spreads covering valid inputs, boundaries, and near-miss cases in both directions (adjacent valid inputs staying allowed *and* near-miss disallowed inputs—such as an allowed prefix/username paired with a disallowed payload/password—still rejected or stripped).
 3. **Weak, loose, or misleading assertions:**
    - Loose containment matchers (`arrayContaining` / `toContainEqual`) or order-ignoring checks where exact order or absence of extra items is part of the contract.
-   - Reads, queries, or traps tested only on **unchanged/initial state** where returning stale/base state passes.
+   - Reads, queries, or traps tested only on **unchanged/initial state** where returning stale/base state passes, or config/argument forwarding tested with **default values** where ignoring the setting still passes.
    - Assertions inside callbacks that silently pass if the callback never executes, or bare throw checks (`.toThrow()`, `pytest.raises(Exception)`) that pass on an unrelated runtime error.
    - Tautological oracles recomputing the SUT's formula, computed expected values inside test bodies, branching/ternary expressions inside assertions, or test names claiming more than the test actually proves.
 4. **Brittleness, internal coupling & readability:**
