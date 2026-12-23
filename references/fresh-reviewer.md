@@ -9,7 +9,7 @@ Inspect only:
 - New/updated test file(s)
 - Relevant caller snippets in the repo
 
-Do not request or rely on coverage percentages, mutation scores, or prior planning transcripts.
+Do not request or rely on coverage percentages, mutation scores, or prior planning transcripts. **Stay strictly read-only:** never edit files, run `git stash`, or run manual mutation loops in the working tree.
 
 ## What to hunt for
 
