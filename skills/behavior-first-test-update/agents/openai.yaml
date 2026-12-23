@@ -1,0 +1,4 @@
+interface:
+  display_name: "Behavior-First Test Update"
+  short_description: "Update and verify tests for a PR, branch, or git diff without test rot"
+  default_prompt: "Use $behavior-first-test-update to update and verify tests for the current diff."

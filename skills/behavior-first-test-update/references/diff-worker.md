@@ -1,0 +1,28 @@
+# Diff Worker Playbook (Stages 1 & 2)
+
+Read this file when updating tests for a feature, bugfix, or refactor diff. For diff-scoped automated mutation rules, read [`diff-mutation.md`](diff-mutation.md).
+
+## Stage 1. Context-aware diff analysis
+
+1. **Start from the diff and fetch only the context you need.** Read the diff, any repo ownership guide, and the surrounding functions, callers, decorators/mixins, and relevant existing test sections needed to understand how the change fits—do not dump unrelated parts of large files into context.
+2. **Map what changed and what it interacts with.** Look beyond the literal added lines:
+   - **Boundaries & near-miss cases:** for new/changed parsing, validation, filtering, or security rules, cover valid inputs, boundaries (`N-1 / N / N+1`, empty/null/malformed), and near-miss cases in both directions (adjacent valid input stays allowed; near-miss invalid input stays rejected).
+   - **Interactions with existing code in the file:** check how the change interacts with existing caches, state transitions (repeat call, mutate → read, error → follow-up call on the same instance), config modes (default + non-default toggles), and cleanup/rollback paths.
+   - **Existing test impact:** inspect every existing test that fails or was modified in the diff. Confirm whether it reflects an intentional requirement change or a regression in the new production code. Never silently loosen, skip, or delete an existing guarantee.
+3. **Probe suspected diff bugs up front.** If the new diff looks broken or contradicts stated requirements/callers, verify with a small read-only probe. Focus on real defects reproducible with realistic caller inputs.
+4. **Decide whether to pause.** If requirements are clear and nothing conflicts, move directly to Stage 2. Pause only for genuine ambiguities, suspected bugs in the diff, or existing test contracts that must be intentionally changed/dropped—presenting continuously numbered plain-English **A / B / C** choices with concrete examples and exact observable outcomes.
+
+## Stage 2. Write targeted tests and verify
+
+Keep new and updated tests indistinguishable from a disciplined senior maintainer's work:
+
+- **Respect ownership boundaries:** follow the repo's existing suite layout and any ownership guide. Test each changed behavior at the lowest layer that owns it; don't duplicate downstream rules in a caller or push unit invariants up into slow E2E tests.
+- **Fit cleanly into existing files:** place new tests and table rows in the matching existing section of the file rather than appending them to an unrelated group. Prefer adding clean rows to an existing parametrized table when action and assertions match, or a new focused test rather than bolting unrelated assertions onto an existing test. Make every added case earn its keep—skip duplicate or far-off filler rows, and do not add direct tests for unused internal exports just because the diff touched them.
+- **Public seams & dependency hooks:** test through public entry points and apply the public-API rule to **fixtures, mocks, patches, and cleanup** too (use supported library hooks like mock HTTP transports or public store APIs instead of patching private methods/fields; fall back only when no public hook exists and note why).
+- **Exact contracts, mutated reads & non-default config:** assert exact ordered outputs instead of loose containment matchers unless order/extra fields are unspecified. Test stateful reads *after a mutation*, keep default config exercised, and **pass non-default values whenever verifying that a setting or argument is forwarded** (so an ignored option fails).
+- **Specific error assertions & independent explicit oracles:** assert a concrete error class, code, or meaningful message pattern on every throw/reject check. Put explicit expected literals in parameter tables instead of computing them in test bodies.
+- **DAMP, flat, readable, isolated tests:** group assertions by **one guarantee per test** (keep multiple assertions together when proving one outcome; split checks that can change independently). Keep assertion-driving inputs visible in the test, table, or clear constant. Separate Arrange, Act, and Assert with blank lines. Keep test bodies linear with zero control flow (`if`/`for`/`try-except`), zero inline branching/ternary expressions in assertions, and zero wall-clock `sleep` waits. Restore global/config changes in teardown.
+- **Never edit production code without explicit user confirmation:** even when tests live colocated inside `src/`. Report confirmed bugs introduced by the diff clearly in your pause or final summary instead of creating a new `known-issues.md` under `tests/`.
+- **Bug-fix revert check:** when the diff fixes a bug, verify in an isolated temporary copy/worktree that reverting the fix makes at least one new or updated test fail.
+- **Focused verification & diff mutations:** batch affected test files (normal + shuffled order, e.g., `pytest-randomly`, `--randomize`, `--sequence.shuffle`, `-shuffle=on`), linter, typechecker, and the repo's own coverage check into one command where practical (respecting repo rules like `tests/` coverage or warning filters, and removing any obsolete warning/error ignore in test config such as `pyproject.toml` `filterwarnings` that was masking a bug the diff fixed). Stay scoped to affected tests—do not spend turns chasing full-repo runs or installing unrelated optional dependencies. Ensure every changed branch is covered or justified, then run the diff-scoped mutation loop in [`diff-mutation.md`](diff-mutation.md).
+- **Housekeeping:** remove or update any *existing* `known-issues.md` entry resolved by the diff.
