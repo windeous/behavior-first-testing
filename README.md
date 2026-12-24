@@ -28,32 +28,18 @@ AI-written tests often hit 100% coverage and still miss real bugs. They use loos
 
 ## Benchmark results
 
-### Full-file baseline (`behavior-first-testing`)
+We tested both skills across 8 open-source repos in Python, TypeScript, and JavaScript — deleting all existing tests for full-file runs (29 core files) and replaying merged PRs from parent commits with only the production diff applied (8 PRs) — then audited every result read-only against upstream tests. Across all runs, PR updates averaged ~4–5 min, full-file runs averaged ~8 min/file, and every repo averaged **At to Above upstream**:
 
-We took five well-tested open-source repos across TypeScript, JavaScript, and Python, deleted their tests, ran `behavior-first-testing` from scratch, and compared the results against upstream using mutation testing and independent Claude Code reviews:
-
-| Repo & stack | Files tested | Test & mutation results | Review vs. upstream & real bugs found |
-|---|---|---|---|
-| **immer** *(TS, Vitest + Stryker)* | 8 core files (`immerClass`, `finalize`, `current`, `proxy`, `arrayMethods`, `patches`, `mapset`, `common`) | 99–100% coverage; `arrayMethods` + `patches` beat upstream on Stryker (**80.4%** vs. **79.0%**); 15/15 realistic faults caught | Later runs rated **at/above upstream**; found **6 real bugs matching open upstream GitHub issues/PRs** (`#1407`, `#1371`, `#1399`, `#1397`, `#1411`, `#1312`) |
-| **pypa/packaging** *(Python, pytest + mutmut)* | 4 core files (`dependency_groups`, `direct_url`, `requirements`, `markers` — up to 1,471-line upstream suites) | 100% branch coverage; **94.6%–97.5% `mutmut`** killed; ~10–12 min per run | **At or above upstream** on all 4 files; found **14 real bugs/spec gaps** (9 matched upstream issues/PRs/`XXX` comments) |
-| **@testing-library/dom** *(TS/JS, Jest + Stryker)* | 4 core files in parallel (`role.ts`, `query-helpers.ts`, `label-text.ts`, `wait-for.js`) | 277 tests passing normal & shuffled (`0.7s`), typecheck clean, zero edits to `src/` | **At to above upstream**; found **19 real bugs/spec gaps** (7 matched upstream issues/PRs/`TODO`s) |
-| **pallets/flask** *(Python, pytest + mutmut)* | `src/flask/sessions.py` (HTTP cookies/signing) | 87 tests, 100% branch coverage, 136/146 `mutmut`, 15/15 realistic faults | **Above upstream**; found **3 real issues** (`NullSession.__ior__`, `APPLICATION_ROOT=None` cookie `Path`, Werkzeug `Vary` header drop) |
-| **encode/starlette** *(Python, pytest + mutmut — Sonnet 5.6 & Codex 6.2 Sol)* | 12 core ASGI files across 4 batches (`cors`, `staticfiles`, `requests`, `gzip`, `sessions`, `websockets`, `formparsers`, `base`, `authentication`, `body_limit`, `endpoints`, `opentelemetry`) | 1,736 tests, **99–100% branch coverage** (11/12 at 100%), `mutmut` 85%–100% killed, `ruff` & strict `mypy` clean | **5 Above**, **6 Slightly above**, **1 At**, **0 Below** by Opus 5.6; **25 real issues confirmed** (e.g., `is_disconnected()` body drop/hang, GZip dropping `push`/`debug`, `BaseHTTPMiddleware` silent `form()` loss & truncated streams, parameterized mounts putting concrete paths in `http.route`) |
-
-### Day-2 PR updates (`behavior-first-test-update`)
-
-We replayed real merged PRs across 8 open-source repos (checking out the parent commit and applying only the production diff, with zero git history) using both Codex and Claude Code, then audited each diff read-only against the original PR tests:
-
-| Repo & PR | Stack | Model | Time | Audit vs. upstream PR tests |
-|---|---|---|---|---|
-| **flask** `#6096` (IPv6 `SERVER_NAME` fix) | Python / pytest | Codex 6.2 Sol | 7m 11s | **Above** (caught `localhost:65536` regression in the PR) |
-| **packaging** `#1250` (env caching perf) | Python / pytest | Codex 6.2 Sol | 6m 55s | **Slightly above** (actually tested caching; upstream didn't) |
-| **starlette** `#3435` (HTTP 103 Early Hints, 4 files) | Python / pytest | Codex 6.2 Sol | 6m 05s | **Above** (100% coverage across all 71 files incl. `tests/`) |
-| **immer** `#1375` (replacement Set finalization) | TS / Vitest + Stryker | Codex 6.2 Sol | 7m 17s | **Slightly above** (15/16 Stryker; caught 2 live Set regressions in the PR) |
-| **structlog** `#805` (async callsite thread name, 4 files) | Python / pytest | Codex 6.2 Sol | 5m 33s | **Above** (5/5 capture + 5/5 reset paths vs. upstream's 3/5 + 0/5; caught nested sync-log leak) |
-| **httpx** `#3187` (queryparam quoting) | Python / pytest | Sonnet 5.6 | 3m 55s | **Slightly above** (15/17 cases fail on pre-PR code across 5 URL components) |
-| **@testing-library/dom** `#1319` (anonymous custom elements) | TS / Jest | Sonnet 5.6 | 2m 53s | **Slightly above** (caught real `null`/`undefined` crash introduced by the PR) |
-| **node-semver** `#878` (tilde `includePrerelease` lower bound) | JS / tap | Sonnet 5.6 | 1m 58s | **At** (exact branch parity with upstream in 12 tight fixture rows) |
+| Repo | Stack | Scope tested | Avg. coverage & mutations | Audit vs. upstream | Real bugs found |
+|---|---|---|---|---|---|
+| **encode/starlette** | Python (`pytest` + `mutmut`) | 12 core files + 1 PR | ~100% branch, ~93% `mutmut` | **Slightly above – Above** | 25 |
+| **immerjs/immer** | TS (`Vitest` + `Stryker`) | 8 core files + 1 PR | ~100% line/branch, ~87% `Stryker` | **At – Above** | 8 |
+| **pypa/packaging** | Python (`pytest` + `mutmut`) | 4 core files + 1 PR | 100% branch, ~96% `mutmut` | **At – Above** | 14 |
+| **@testing-library/dom** | TS/JS (`Jest` + `Stryker`) | 4 core files + 1 PR | ~100% cov, 0 `src/` edits | **At – Above** | 20 |
+| **pallets/flask** | Python (`pytest` + `mutmut`) | 1 core file + 1 PR | 100% branch, 93% `mutmut` | **Above** | 4 |
+| **hynek/structlog** | Python (`pytest`) | 1 PR (4 files) | 100% changed branches | **Above** | 1 |
+| **encode/httpx** | Python (`pytest`) | 1 PR | 100% changed branches | **Slightly above** | — |
+| **npm/node-semver** | JS (`tap`) | 1 PR | 100% changed branches | **At** | — |
 
 ## Files in this repo
 
