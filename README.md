@@ -28,18 +28,15 @@ AI-written tests often hit 100% coverage and still miss real bugs. They use loos
 
 ## Benchmark results
 
-We tested both skills across 8 open-source repos in Python, TypeScript, and JavaScript — deleting all existing tests for full-file runs (29 core files) and replaying merged PRs from parent commits with only the production diff applied (8 PRs) — then audited every result read-only against upstream tests. Across all runs, PR updates averaged ~4–5 min, full-file runs averaged ~8 min/file, and every repo averaged **At to Above upstream**:
+We tested `behavior-first-testing` across 5 open-source repos in Python, TypeScript, and JavaScript — deleting all existing tests and writing new suites from scratch for **33 core files**, then auditing every file read-only against upstream tests. Every repo averaged **At to Above upstream** and surfaced **75 confirmed real bugs**:
 
-| Repo | Stack | Scope tested | Avg. coverage & mutations | Audit vs. upstream | Real bugs found |
+| Repo | Stack | Core files tested | Avg. coverage & mutations | Audit vs. upstream | Real bugs found |
 |---|---|---|---|---|---|
-| **encode/starlette** | Python (`pytest` + `mutmut`) | 12 core files + 1 PR | ~100% branch, ~93% `mutmut` | **Slightly above – Above** | 25 |
-| **immerjs/immer** | TS (`Vitest` + `Stryker`) | 8 core files + 1 PR | ~100% line/branch, ~87% `Stryker` | **At – Above** | 8 |
-| **pypa/packaging** | Python (`pytest` + `mutmut`) | 4 core files + 1 PR | 100% branch, ~96% `mutmut` | **At – Above** | 14 |
-| **@testing-library/dom** | TS/JS (`Jest` + `Stryker`) | 4 core files + 1 PR | ~100% cov, 0 `src/` edits | **At – Above** | 20 |
-| **pallets/flask** | Python (`pytest` + `mutmut`) | 1 core file + 1 PR | 100% branch, 93% `mutmut` | **Above** | 4 |
-| **hynek/structlog** | Python (`pytest`) | 1 PR (4 files) | 100% changed branches | **Above** | 1 |
-| **encode/httpx** | Python (`pytest`) | 1 PR | 100% changed branches | **Slightly above** | — |
-| **npm/node-semver** | JS (`tap`) | 1 PR | 100% changed branches | **At** | — |
+| **encode/starlette** | Python (`pytest` + `mutmut`) | 12 | ~100% branch, ~93% `mutmut` | **Slightly above – Above** | 25 |
+| **immerjs/immer** | TS (`Vitest` + `Stryker`) | 8 | ~100% line/branch, ~87% `Stryker` | **At – Above** | 6 |
+| **pallets/flask** | Python (`pytest` + `mutmut`) | 5 | 100% branch, ~93% `mutmut` | **Slightly above – Above** | 11 |
+| **pypa/packaging** | Python (`pytest` + `mutmut`) | 4 | 100% branch, ~96% `mutmut` | **At – Above** | 14 |
+| **@testing-library/dom** | TS/JS (`Jest` + `Stryker`) | 4 | ~100% cov, 0 `src/` edits | **At – Above** | 19 |
 
 ## Files in this repo
 
