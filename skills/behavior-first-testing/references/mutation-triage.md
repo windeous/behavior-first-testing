@@ -46,11 +46,11 @@ Assign each surviving mutant (or cluster) one of five outcomes:
 
 ## Adversarial semantic mutation pass (parallelized with test writing)
 
-Semantic mutations complement—never replace—the automated syntactic mutation framework. Because semantic mutations patch the **production source file** (not the tests), generate them **in parallel** while the file worker writes tests:
+Semantic mutations complement—never replace—the automated syntactic mutation framework. Because semantic mutations patch the **production source file** (not the tests), generate them **in parallel** while the Stage 2 writer writes tests:
 
-1. **Generate blind to the tests (during Stage 2):** spawn a **separate adversarial subagent** (never the test-writing worker) given **only the target source file** to write 8–15 realistic behavioral/refactoring bug patches as standalone diffs or patch files in an isolated temp directory—targeting defects syntactic mutators miss:
+1. **Generate blind to the tests (during Stage 2):** spawn a **separate adversarial subagent** (never the test-writing worker) given **only the target source file** to write 8–15 realistic behavioral/refactoring bug patches **plus one self-contained replay script** (`replay.sh` or `replay.py`) strictly inside an isolated temp directory outside the repo (`mktemp -d`, **never inside the repo working tree**)—targeting defects syntactic mutators miss:
    - Dropped error-path cleanup or rollback, mutating caller inputs in place, swallowed or altered error types, broken idempotence/second-call state, dropped validation guards, or stale cached state.
-2. **Replay once tests finish (in parallel with Step 4 fresh review):** apply each pre-generated patch in an isolated temporary copy/worktree → drop patches that fail to apply or fail compile/typecheck → run focused then full tests, dropping killed mutants → drop equivalents → forward any surviving real gaps alongside Step 4 review findings into the file worker's single combined fix pass (within the 2–3 pass cap) and clean up the temporary copy.
+2. **Replay once tests finish (in parallel with Step 4 fresh review):** the orchestrator executes the pre-generated temp replay script in a single shell command (no extra LLM turns needed). The script copies the repo into a temp worktree/dir, applies each patch one by one (dropping apply/compile/typecheck failures and killed mutants), prints surviving patch descriptions/diffs, and removes its temporary work copy. The orchestrator deletes the temp patch directory afterward (verifying zero extra files in the repo) and forwards any surviving real gaps alongside Step 4 review findings to the fresh Stage 3 fixer (within the 2–3 pass cap).
 
 ## Reporting survivors
 
