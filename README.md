@@ -15,8 +15,8 @@ AI-written tests often hit 100% coverage and still miss real bugs. They use loos
 
 1. **Setup:** Checks the repo and makes sure a mutation testing tool (`Stryker`, `mutmut`, `gremlins`, `cargo-mutants`, or `PITest`) works. If it's missing, it asks permission to install it.
 2. **Behavior review:** Reads the code and groups behaviors into 3 categories — **Definitely wanted**, **Probably wanted**, and **Needs your call** (unclear edge cases plus any bugs it spots right away, with concrete examples and A/B/C options). Nothing gets written until you approve and make your calls.
-3. **Write & stress-test:** Writes focused tests for approved behaviors, runs branch coverage, shuffled test order, linting, and type checks, then runs automated mutation testing (capped at 2–3 fix passes) plus a separate realistic-fault pass.
-4. **Fresh review:** A brand-new read-only agent reads only the source code and new tests — with no coverage or mutation numbers — to catch weak assertions, missing edge cases, and brittle or hard-to-read tests.
+3. **Write & stress-test:** Writes focused tests for approved behaviors, runs branch coverage, shuffled test order, linting, and type checks, and runs automated mutation testing (capped at 2–3 fix passes). In parallel, a separate agent drafts realistic production bug patches from the source code alone (blind to the tests) so they are ready to replay as soon as the tests finish.
+4. **Replay & fresh review:** Replays those realistic bug patches in a temp copy while a brand-new read-only agent reviews only the source code and new tests (with no coverage or mutation numbers) to catch weak assertions, missing edge cases, and bloated or hard-to-read tests. Surviving real gaps and review fixes land in one combined cleanup pass.
 
 ### `behavior-first-test-update` (PRs & `git diff`)
 
@@ -30,7 +30,7 @@ AI-written tests often hit 100% coverage and still miss real bugs. They use loos
 
 ### Full-file baseline (`behavior-first-testing`)
 
-We took four well-tested open-source repos across TypeScript, JavaScript, and Python, deleted their tests, ran `behavior-first-testing` from scratch, and compared the results against upstream using mutation testing and independent Claude Code reviews:
+We took five well-tested open-source repos across TypeScript, JavaScript, and Python, deleted their tests, ran `behavior-first-testing` from scratch, and compared the results against upstream using mutation testing and independent Claude Code reviews:
 
 | Repo & stack | Files tested | Test & mutation results | Review vs. upstream & real bugs found |
 |---|---|---|---|
@@ -38,6 +38,7 @@ We took four well-tested open-source repos across TypeScript, JavaScript, and Py
 | **pypa/packaging** *(Python, pytest + mutmut)* | 4 core files (`dependency_groups`, `direct_url`, `requirements`, `markers` — up to 1,471-line upstream suites) | 100% branch coverage; **94.6%–97.5% `mutmut`** killed; ~10–12 min per run | **At or above upstream** on all 4 files; found **14 real bugs/spec gaps** (9 matched upstream issues/PRs/`XXX` comments) |
 | **@testing-library/dom** *(TS/JS, Jest + Stryker)* | 4 core files in parallel (`role.ts`, `query-helpers.ts`, `label-text.ts`, `wait-for.js`) | 277 tests passing normal & shuffled (`0.7s`), typecheck clean, zero edits to `src/` | **At to above upstream**; found **19 real bugs/spec gaps** (7 matched upstream issues/PRs/`TODO`s) |
 | **pallets/flask** *(Python, pytest + mutmut)* | `src/flask/sessions.py` (HTTP cookies/signing) | 87 tests, 100% branch coverage, 136/146 `mutmut`, 15/15 realistic faults | **Above upstream**; found **3 real issues** (`NullSession.__ior__`, `APPLICATION_ROOT=None` cookie `Path`, Werkzeug `Vary` header drop) |
+| **encode/starlette** *(Python, pytest + mutmut, Sonnet 5.6)* | 4 core ASGI files in parallel (`cors.py`, `staticfiles.py`, `requests.py`, `gzip.py`) | 795 tests (`2.6s`), **100% branch coverage** on src + tests, `mutmut` 85%–93% killed, `ruff` & strict `mypy` clean | **2 Above** (`staticfiles`, `requests`), **2 Slightly above** (`cors`, `gzip`) by Opus 5.6; **6/6 real bugs confirmed** (e.g., `is_disconnected()` body drop/hang, GZip dropping `push`/`debug` messages) |
 
 ### Day-2 PR updates (`behavior-first-test-update`)
 

@@ -29,8 +29,8 @@ Read the source and tests from two angles—**Correctness** (*"what broken code 
    - Assertions inside callbacks that silently pass if the callback never executes, or bare throw checks (`.toThrow()`, `pytest.raises(Exception)`) that pass on an unrelated runtime error.
    - Tautological oracles recomputing the SUT's formula, computed expected values inside test bodies, branching/ternary expressions inside assertions, or test names claiming more than the test actually proves.
 4. **Brittleness, internal coupling & readability:**
-   - Assertions against internal caches/private fields, tests of trivial 1-line wrappers/platform-native behavior, or **fixtures, mocks, and patches reaching into private dependency methods/fields** when a public hook exists.
-   - Over-mocking pure logic/internal helpers, or **dead/misplaced patches** in a test whose code path fails before the patched target ever runs.
+   - Assertions against internal caches/private fields, direct tests of unused internal exports, tests of trivial 1-line wrappers/platform-native/stdlib behavior, or **fixtures, mocks, and patches reaching into private dependency methods/fields** when a public hook exists.
+   - Over-mocking pure logic/internal helpers, **dead/misplaced patches** in a test whose code path fails before the patched target ever runs, or **duplicate/far-off filler cases** that add no bug detection.
    - Hidden inputs that explain an assertion buried inside helpers, unrelated checks bundled into one test, control flow (`if`/`for`/`try-except`) inside test bodies, leaked global settings missing teardown, cross-layer duplication, or dense layouts missing Arrange–Act–Assert blank lines.
 
 ## Output format

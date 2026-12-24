@@ -44,13 +44,13 @@ Assign each surviving mutant (or cluster) one of five outcomes:
 5. **Tooling limitation** — the mutation runner hits an unsupported construct, harness timeout, or runner blind spot.
    - **Action:** replay the single mutation manually on high-risk logic to verify whether the tests catch it; otherwise note the limitation.
 
-## Adversarial semantic mutation pass (required addition after syntactic mutator)
+## Adversarial semantic mutation pass (parallelized with test writing)
 
-Semantic mutations complement—never replace—the automated syntactic mutation framework. After the syntactic mutator is clean, spawn a **separate adversarial subagent** (never the test-writing worker, avoiding confirmation bias) to generate 8–15 realistic behavioral/refactoring patches that syntactic mutators miss:
+Semantic mutations complement—never replace—the automated syntactic mutation framework. Because semantic mutations patch the **production source file** (not the tests), generate them **in parallel** while the file worker writes tests:
 
-- Dropped error-path cleanup or rollback, mutating caller inputs in place, swallowed or altered error types, broken idempotence/second-call state, dropped validation guards, or stale cached state.
-
-Apply each patch in an isolated temporary copy/worktree → drop patches that fail to apply or fail compile/typecheck → run focused then full tests, dropping killed mutants → drop equivalents → close surviving real gaps within the 2–3 pass cap (escalating stubborn survivors to the user) and clean up the temporary copy.
+1. **Generate blind to the tests (during Stage 2):** spawn a **separate adversarial subagent** (never the test-writing worker) given **only the target source file** to write 8–15 realistic behavioral/refactoring bug patches as standalone diffs or patch files in an isolated temp directory—targeting defects syntactic mutators miss:
+   - Dropped error-path cleanup or rollback, mutating caller inputs in place, swallowed or altered error types, broken idempotence/second-call state, dropped validation guards, or stale cached state.
+2. **Replay once tests finish (in parallel with Step 4 fresh review):** apply each pre-generated patch in an isolated temporary copy/worktree → drop patches that fail to apply or fail compile/typecheck → run focused then full tests, dropping killed mutants → drop equivalents → forward any surviving real gaps alongside Step 4 review findings into the file worker's single combined fix pass (within the 2–3 pass cap) and clean up the temporary copy.
 
 ## Reporting survivors
 
